@@ -1,0 +1,266 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+// --- Structure Definition (Structures) ---
+typedef struct {
+    int day;
+    int month;
+    int year;
+    float water_intake_oz;
+    int sleep_hours;
+    int steps;
+    int calories_consumed;
+    float wellness_score;
+} DailyMetrics;
+
+// --- Constants (Arrays for categorization) ---
+const char *SLEEP_CATEGORIES[] = {"Poor", "Fair", "Good", "Excellent"};
+const char *SCORE_RATING[] = {"Critical", "Needs Improvement", "Healthy", "Optimized"};
+const int SCORE_THRESHOLDS[] = {30, 60, 85, 100}; // Used for decision control
+
+// --- Function Prototypes ---
+void display_header();
+float calculate_score(const DailyMetrics *metrics);
+void get_user_input(DailyMetrics *metrics);
+void print_summary(const DailyMetrics *metrics);
+void save_to_file(const DailyMetrics *metrics);
+void display_history();
+const char* get_sleep_category(int sleep_hours);
+const char* get_score_rating(float score);
+
+// --- Main Function ---
+int main(void) {
+    DailyMetrics today_metrics;
+
+    display_header();
+
+    // Get input from the user (Functions)
+    get_user_input(&today_metrics);
+
+    // Calculate the wellness score (Functions & Operators)
+    today_metrics.wellness_score = calculate_score(&today_metrics);
+
+    // Display the results
+    print_summary(&today_metrics);
+
+    // Save the metrics to a file (File Handling)
+    save_to_file(&today_metrics);
+
+    // Display historical data
+    display_history();
+
+    return 0;
+}
+
+// --- Function Implementations ---
+
+void display_header() {
+    printf("\n==========================================\n");
+    printf("   Health & Wellness Analyzer (Version 1.0) \n");
+    printf("==========================================\n");
+}
+
+/**
+ * @brief Categorizes sleep hours using decision control.
+ * @param sleep_hours The hours of sleep.
+ * @return A string rating.
+ */
+const char* get_sleep_category(int sleep_hours) {
+    // Decision Control (if-else ladder)
+    if (sleep_hours >= 9) {
+        return SLEEP_CATEGORIES[3]; // Excellent
+    } else if (sleep_hours >= 7) {
+        return SLEEP_CATEGORIES[2]; // Good
+    } else if (sleep_hours >= 5) {
+        return SLEEP_CATEGORIES[1]; // Fair
+    } else {
+        return SLEEP_CATEGORIES[0]; // Poor
+    }
+}
+
+/**
+ * @brief Categorizes the final score using decision control and array lookup.
+ * @param score The calculated wellness score.
+ * @return A string rating.
+ */
+const char* get_score_rating(float score) {
+    // Decision Control (using array thresholds for easy scaling)
+    if (score >= SCORE_THRESHOLDS[2]) {
+        return SCORE_RATING[3]; // Optimized (>= 85)
+    } else if (score >= SCORE_THRESHOLDS[1]) {
+        return SCORE_RATING[2]; // Healthy (>= 60)
+    } else if (score >= SCORE_THRESHOLDS[0]) {
+        return SCORE_RATING[1]; // Needs Improvement (>= 30)
+    } else {
+        return SCORE_RATING[0]; // Critical (< 30)
+    }
+}
+
+/**
+ * @brief Collects daily metrics from the user.
+ * @param metrics Pointer to the structure to fill.
+ */
+void get_user_input(DailyMetrics *metrics) {
+    // Get current date
+    time_t t = time(NULL);
+    struct tm *tm = localtime(&t);
+    metrics->day = tm->tm_mday;
+    metrics->month = tm->tm_mon + 1;
+    metrics->year = tm->tm_year + 1900;
+    
+    printf("\n--- Input for %d/%d/%d ---\n", metrics->month, metrics->day, metrics->year);
+    
+    printf("Enter water intake (oz, recommended 64-100): ");
+    // Use the address-of operator (&) to store input into the structure members
+    scanf("%f", &metrics->water_intake_oz);
+
+    printf("Enter sleep hours (recommended 7-9): ");
+    scanf("%d", &metrics->sleep_hours);
+
+    printf("Enter steps taken (recommended 8000+): ");
+    scanf("%d", &metrics->steps);
+
+    printf("Enter estimated calories consumed: ");
+    scanf("%d", &metrics->calories_consumed);
+}
+
+/**
+ * @brief Calculates the total wellness score using weighted formulas.
+ * @param metrics Pointer to the structure containing metrics.
+ * @return The final wellness score (0 to 100).
+ */
+float calculate_score(const DailyMetrics *metrics) {
+    float score = 0.0;
+    
+    // --- Wellness Formulas and Operators ---
+    
+    // 1. Water Score (Max 30 points)
+    float water_score = 0.0;
+    if (metrics->water_intake_oz >= 100) {
+        water_score = 30.0;
+    } else if (metrics->water_intake_oz >= 64) {
+        water_score = 30.0 * (metrics->water_intake_oz / 100.0);
+    } else {
+        water_score = 15.0 * (metrics->water_intake_oz / 64.0);
+    }
+    score += water_score;
+    
+    // 2. Sleep Score (Max 35 points)
+    float sleep_score = 0.0;
+    if (metrics->sleep_hours >= 7 && metrics->sleep_hours <= 9) {
+        sleep_score = 35.0;
+    } else if (metrics->sleep_hours > 9) {
+        // Penalty for over-sleeping
+        sleep_score = 35.0 - (5.0 * (metrics->sleep_hours - 9));
+    } else {
+        // Bonus/Penalty based on hours
+        sleep_score = 5.0 * metrics->sleep_hours; 
+    }
+    score += sleep_score;
+    
+    // 3. Steps Score (Max 25 points)
+    // Formula: min(25, Steps / 400)
+    float steps_score = (float)metrics->steps / 400.0;
+    steps_score = (steps_score > 25.0) ? 25.0 : steps_score; // Ternary operator (Decision Control)
+    score += steps_score;
+    
+    // 4. Calorie Score (Max 10 points) - Simple, high is bad
+    float calorie_penalty = 0.0;
+    if (metrics->calories_consumed > 2500) {
+        calorie_penalty = 10.0;
+    } else if (metrics->calories_consumed > 2000) {
+        calorie_penalty = 5.0;
+    }
+    score += (10.0 - calorie_penalty); // The higher the penalty, the lower the score component
+    
+    // Ensure score is between 0 and 100
+    if (score < 0.0) score = 0.0;
+    if (score > 100.0) score = 100.0;
+
+    return score;
+}
+
+/**
+ * @brief Prints the final calculated summary.
+ */
+void print_summary(const DailyMetrics *metrics) {
+    printf("\n==========================================\n");
+    printf("          DAILY WELLNESS REPORT           \n");
+    printf("==========================================\n");
+    printf("Date: %d/%d/%d\n", metrics->month, metrics->day, metrics->year);
+    printf("------------------------------------------\n");
+    
+    printf("Water Intake: %.1f oz\n", metrics->water_intake_oz);
+    printf("Sleep Quality: %d hours (%s)\n", metrics->sleep_hours, get_sleep_category(metrics->sleep_hours));
+    printf("Steps: %d\n", metrics->steps);
+    printf("Calories: %d\n", metrics->calories_consumed);
+    
+    printf("------------------------------------------\n");
+    printf("FINAL WELLNESS SCORE: %.2f / 100\n", metrics->wellness_score);
+    printf("RATING: **%s**\n", get_score_rating(metrics->wellness_score));
+    printf("==========================================\n");
+}
+
+/**
+ * @brief Saves the current metrics to a CSV file.
+ */
+void save_to_file(const DailyMetrics *metrics) {
+    FILE *file_ptr;
+    // Open file in append mode. If it doesn't exist, it is created.
+    file_ptr = fopen("wellness_history.csv", "a");
+
+    if (file_ptr == NULL) {
+        fprintf(stderr, "Error: Could not open wellness_history.csv for saving.\n");
+        return;
+    }
+    
+    // Check if the file is empty to write the header row
+    long current_pos = ftell(file_ptr);
+    if (current_pos == 0) {
+        fprintf(file_ptr, "Date,Water(oz),Sleep(hrs),Steps,Calories,Score\n");
+    }
+
+    // Write data row (File Handling)
+    fprintf(file_ptr, "%d/%d/%d,%.1f,%d,%d,%d,%.2f\n", 
+            metrics->month, metrics->day, metrics->year,
+            metrics->water_intake_oz, metrics->sleep_hours,
+            metrics->steps, metrics->calories_consumed,
+            metrics->wellness_score);
+
+    fclose(file_ptr);
+    printf("\n* Data saved to wellness_history.csv *\n");
+}
+
+/**
+ * @brief Reads and displays the history from the CSV file.
+ */
+void display_history() {
+    FILE *file_ptr;
+    char line[256];
+    int line_count = 0;
+
+    file_ptr = fopen("wellness_history.csv", "r");
+    if (file_ptr == NULL) {
+        printf("\nNo history file found yet.\n");
+        return;
+    }
+
+    printf("\n--- Wellness History ---\n");
+    
+    // Read and print each line from the file (File Handling & Decision Control)
+    while (fgets(line, sizeof(line), file_ptr) != NULL) {
+        if (line_count == 0) {
+            // Print header
+            printf("%s", line);
+        } else {
+            // Print data
+            printf("%s", line);
+        }
+        line_count++;
+    }
+
+    fclose(file_ptr);
+    printf("------------------------\n");
+}
